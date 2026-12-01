@@ -66,6 +66,8 @@ services:
       context: ./sim
     container_name: cybermaze_sim
     working_dir: /usr/src/sim
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     env_file:
       - .env
     ports:

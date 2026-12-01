@@ -108,16 +108,23 @@ def process_player_movements(world: dict[str, Any], controllers: dict[str, Any],
 
     return
 
-def process_bullet_movements(world: dict[str, Any], grid, speed: float, radius_px: float):
+def process_bullet_movements(world: dict[str, Any], grid, speed: float, radius_px: float,
+                             target_radius_px: float = 0.0, damage: float = 10.0):
     """
     Update bullet positions and check for collisions.
     - world: the world state dict containing entities.bullets list
     - grid: server-side Grid instance with check_collision(x,y,radius)
     - speed: pixels per tick base speed for bullets
     - radius_px: bullet collision radius in pixels
+    - target_radius_px: radius (px) of damageable entities, for radial hit checks
+    - damage: HP points subtracted from a hit target per bullet (story 002-003)
     """
     bullets_list = world.get("entities", {}).get("bullets", [])
+    players_list = world.get("entities", {}).get("players", [])
     bullets_to_remove = []
+
+    # Damageable targets for this story: the dummy entity (002-003)
+    target = next((p for p in players_list if p.get("is_dummy") and not p.get("dead")), None)
 
     for bullet in bullets_list:
         # Calculate movement vector
@@ -139,8 +146,22 @@ def process_bullet_movements(world: dict[str, Any], grid, speed: float, radius_p
                     "r": r,
                     "c": c
                 })
+            continue
+
+        # Radial collision against the damageable target (story 002-003)
+        if target is not None:
+            hit_radius = radius_px + target_radius_px
+            dist_sq = (bullet["x"] - target["x"]) ** 2 + (bullet["y"] - target["y"]) ** 2
+            if dist_sq < hit_radius ** 2:
+                bullets_to_remove.append(bullet)
+                target["hp"] = max(0.0, target["hp"] - damage)
+                if target["hp"] <= 0.0:
+                    target["dead"] = True
+                    world["events"].append({
+                        "event": "ENTITY_DEAD",
+                        "id": target["id"]
+                    })
 
     # Remove bullets that have collided
     if bullets_to_remove:
         world["entities"]["bullets"] = [b for b in bullets_list if b not in bullets_to_remove]
-

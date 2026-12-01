@@ -1,7 +1,6 @@
 import logging
 import asyncio
 import os
-import math
 import json
 from math import ceil
 
@@ -111,16 +110,8 @@ async def async_instantiate_player(network: Network, controller_id: str, state: 
         "max_energy": max_energy,
     }
 
-    for i, p in enumerate(list(players)):
-        if p.get("id") == "p_x":
-            try:
-                players.pop(i)
-            except Exception:
-                pass
-            break
-
-    ent["x"] = px
-    ent["y"] = py
+    # Story 002-003: the dummy is a persistent shootable target; it must NOT be
+    # removed when a real player joins.
     state.add_player(ent)
     logger.info("Instantiated player %s for controller %s", pid, controller_id)
 
@@ -177,11 +168,16 @@ class Engine:
         
         players = self.state.get_players()
         default_radius = self.cell_size * 0.35
-        px, py = find_clear_position(self.spawn, self.map_data, players, self.cell_size, default_radius)
+        # Story 002-003: static, brainless dummy at the center of the Hangar
+        rows = len(self.map_data["map"])
+        cols = len(self.map_data["map"][0]) if rows > 0 else 0
+        center_cell = {"c": cols // 2, "r": rows // 2}
+        px, py = find_clear_position(center_cell, self.map_data, players, self.cell_size, default_radius)
 
         ent = {
             "id": pid,
             "db_id": None,
+            "is_dummy": True,
             "x": px,
             "y": py,
             "angle": 0.0,
@@ -194,7 +190,7 @@ class Engine:
         self.state.add_player(ent)
         self.state.add_instantiated_player(cid)
         self.dummy_player_instantiated = True
-        logger.info("Instantiated dummy player %s", pid)
+        logger.info("Instantiated dummy player %s at hangar center (%.1f, %.1f)", pid, px, py)
 
     async def async_fetch_and_apply_params(self):
         """Periodically fetches dynamic parameters from the CRUD backend."""
@@ -264,19 +260,10 @@ class Engine:
         default_radius = self.cell_size * 0.35
         speed = self.player_speed if self.player_speed is not None else default_speed
         radius_px = self.player_radius if self.player_radius is not None else default_radius
-        
-        # Auto-input for dummy player
-        if 'x' in self.state.instantiated_players:
-            t = self.state.world["tick"] / 60.0
-            lx = -math.sin(t)
-            ly = -math.cos(t) # Y is negated in _get_player_inputs
-            self.network.controllers['x'] = {
-                "event": {
-                    "axes": {"lx": lx, "ly": ly, "rx": 0, "ry": 0},
-                    "buttons": {}
-                }
-            }
-        
+
+        # Story 002-003: the dummy is static and brainless — no auto-input is
+        # synthesized for it anymore; it just stands in the hangar center.
+
         process_player_movements(self.state.world, self.network.controllers, self.state.instantiated_players,
                                     self.state.grid, speed, radius_px, deadzone)
 
@@ -284,9 +271,11 @@ class Engine:
         ratios = self.params.get("entity_ratios", {})
         bullet_speed_ratio = ratios.get("BULLET_SPEED", 0.2)
         bullet_radius_ratio = ratios.get("BULLET_RADIUS", 0.1)
+        bullet_damage = float(ratios.get("BULLET_DAMAGE", 10.0))
         bullet_speed = self.cell_size * bullet_speed_ratio
         bullet_radius = self.cell_size * bullet_radius_ratio
-        process_bullet_movements(self.state.world, self.state.grid, bullet_speed, bullet_radius)
+        process_bullet_movements(self.state.world, self.state.grid, bullet_speed, bullet_radius,
+                                 target_radius_px=radius_px, damage=bullet_damage)
 
 
         # Process triggers

@@ -2,8 +2,10 @@
 // Small transport layer: connects to simulator and forwards payloads to the renderer API (CyberRenderer).
 
 (function () {
-  const wsHost = (location.hostname === 'localhost' || location.hostname === '127.0.0.1') ? 'localhost' : 'cybermaze-sim';
-  const WS_URL = `ws://${wsHost}:4000`;
+  // Route the WS through the front's nginx proxy (nginx.front.conf: /ws/ -> cybermaze-sim:4000).
+  // location.host works from any machine: localhost, LAN IP or a future domain.
+  const wsProto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+  const WS_URL = `${wsProto}//${location.host}/ws/`;
 
   let socket = null;
   let reconnectDelay = 1000;
