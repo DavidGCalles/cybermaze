@@ -13,7 +13,10 @@ class MapManager {
   }
 
   buildStatic(map) {
-    this.staticContainer.removeChildren();
+    // Destroy the previous children (Graphics + PIXI.Text and their canvas
+    // textures), not just detach them — cybermaze #5: every INIT_MAP used to
+    // leak the old map objects.
+    this.staticContainer.removeChildren().forEach(ch => ch.destroy({ children: true, texture: true, baseTexture: true }));
     this.wallGrid = [];
     if (!map || !map.length) return;
 
