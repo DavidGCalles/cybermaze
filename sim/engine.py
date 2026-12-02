@@ -205,6 +205,11 @@ class Engine:
             await asyncio.sleep(30)
 
     async def tick(self):
+        # world["events"] is a per-tick delta: it is broadcast once at the end
+        # of this tick (Engine.run) and cleared here at the start of the next
+        # one, so the 60 Hz WS payload cannot grow without bound (cybermaze #5).
+        self.state.world["events"] = []
+
         if not self.dummy_player_instantiated:
             await self.async_instantiate_dummy_player()
 
