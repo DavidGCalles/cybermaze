@@ -9,13 +9,18 @@
 
   let socket = null;
   let reconnectDelay = 1000;
+  let rendererStarted = false;
 
   function connect() {
     socket = new WebSocket(WS_URL);
     socket.addEventListener('open', () => {
       console.log('[WS] connected');
       reconnectDelay = 1000;
-      if (window.CyberRenderer && typeof window.CyberRenderer.init === 'function') {
+      // Init the renderer only once per page load; reconnects reuse the
+      // existing PIXI.Application (cybermaze #5: each init used to leak a
+      // render loop + an extra WebGL context).
+      if (!rendererStarted && window.CyberRenderer && typeof window.CyberRenderer.init === 'function') {
+        rendererStarted = true;
         try { window.CyberRenderer.init(); } catch (e) { console.warn('Renderer init failed', e); }
       }
     });
