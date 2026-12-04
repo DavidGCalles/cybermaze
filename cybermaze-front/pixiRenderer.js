@@ -39,6 +39,12 @@
   }
 
   function init() {
+    // Defensive teardown: never stack a new PIXI.Application on top of a
+    // previous one (cybermaze #5). Pixi v7: destroy(removeView, stageOptions).
+    if (app) {
+      app.destroy(true, { children: true, texture: true, baseTexture: true });
+      app = null;
+    }
     const container = document.getElementById('canvas-container');
     if (!container) {
       console.error('Missing #canvas-container');
