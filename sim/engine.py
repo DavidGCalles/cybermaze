@@ -312,7 +312,26 @@ class Engine:
                     cid = pid.split('_')[1]
                     buttons = self.network.controllers.get(cid, {}).get("event", {}).get("buttons", {})
                     
-                    if mode == "BUTTON_EDGE":
+                    if rule.get("behavior_type") == "REGEN":
+                        # Repair pad (cybermaze #3): continuous regen while the
+                        # player stays inside the zone, not a one-shot
+                        # BUTTON_EDGE / TIME_HOLD behavior.
+                        regen_payload = rule.get("payload", {})
+                        if isinstance(regen_payload, str):
+                            try:
+                                regen_payload = json.loads(regen_payload)
+                            except json.JSONDecodeError:
+                                regen_payload = {}
+                        if not isinstance(regen_payload, dict):
+                            regen_payload = {}
+                        ratios = self.params.get("entity_ratios", {})
+                        energy_per_sec = float(regen_payload.get("energy_per_sec", ratios.get("ENERGY_REGEN_PER_SEC", 10.0)))
+                        hp_per_sec = float(regen_payload.get("hp_per_sec", ratios.get("HP_REGEN_PER_SEC", 5.0)))
+                        dt = 1.0 / 60.0  # Engine.run ticks at 60 Hz
+                        p["energy"] = min(p.get("max_energy", p["energy"]), p["energy"] + energy_per_sec * dt)
+                        p["hp"] = min(p.get("max_hp", p["hp"]), p["hp"] + hp_per_sec * dt)
+                        p["active_trigger"] = {"type": "regen"}
+                    elif mode == "BUTTON_EDGE":
                         p["active_trigger"] = {"type": "button", "label": "SOUTH"}
                         last_south = self.state.get_player_trigger_state(pid).get("last_south_button", False)
                         current_south = buttons.get("south", False)
