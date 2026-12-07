@@ -30,7 +30,7 @@ VALUES (
             "#............................#",
             "#..####................####..#",
             "#..#T....................T#..#",
-            "#..####.......1........####..#",
+            "#..####.......1...T....####..#",
             "#............#..#............#",
             "#............#TT#............#",
             "#............####............#",
@@ -69,6 +69,9 @@ VALUES (
             "PLAYER_RADIUS": 0.35,
             "BULLET_SPEED": 0.5,
             "BULLET_RADIUS": 0.12,
+            "BULLET_DAMAGE": 10,
+            "ENERGY_REGEN_PER_SEC": 10,
+            "HP_REGEN_PER_SEC": 5,
             "ENEMY_SPEED": 0.03,
             "ENEMY_VISION": 14.0,
             "UI_BAR_WIDTH": 1.2,
@@ -124,4 +127,6 @@ INSERT INTO map_triggers (map_slug, cell_c, cell_r, activation_mode, activation_
 ('hangar', 25, 9, 'BUTTON_EDGE', 0, 'CHANGE_PHASE', '{"target_phase": "IN_GAME"}'),
 -- Pits (Time Hold)
 ('hangar', 14, 12, 'TIME_HOLD', 180, 'EQUIP_LOADOUT', '{"neon_color": "#00ffff"}'),
-('hangar', 15, 12, 'TIME_HOLD', 180, 'EQUIP_LOADOUT', '{"neon_color": "#ff00ff"}');
+('hangar', 15, 12, 'TIME_HOLD', 180, 'EQUIP_LOADOUT', '{"neon_color": "#ff00ff"}'),
+-- Repair pad (REGEN, cybermaze #3): continuous regen while the player is inside
+('hangar', 18, 10, 'TIME_HOLD', 1, 'REGEN', '{"energy_per_sec": 10, "hp_per_sec": 5}');
