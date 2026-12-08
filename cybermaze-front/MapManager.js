@@ -84,6 +84,22 @@ class MapManager {
           term.drawRect(x + 6, y + 6, this.displayCellSize - 12, 2);
           term.endFill();
           this.staticContainer.addChild(term);
+        } else if (val === 7) {
+          // Repair pad (REGEN, cybermaze #3): walkable amber pad with a repair cross
+          const pad = new PIXI.Graphics();
+          pad.beginFill(0xffcc00, 0.18);
+          pad.lineStyle(1, 0xffcc00, 1);
+          pad.drawRect(x + 2, y + 2, this.displayCellSize - 4, this.displayCellSize - 4);
+          pad.endFill();
+          const cx = x + this.displayCellSize / 2;
+          const cy = y + this.displayCellSize / 2;
+          const arm = Math.max(3, this.displayCellSize / 4);
+          pad.lineStyle(2, 0xffcc00, 0.9);
+          pad.moveTo(cx - arm, cy);
+          pad.lineTo(cx + arm, cy);
+          pad.moveTo(cx, cy - arm);
+          pad.lineTo(cx, cy + arm);
+          this.staticContainer.addChild(pad);
         }
       }
     }

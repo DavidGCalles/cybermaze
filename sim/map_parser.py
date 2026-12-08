@@ -56,6 +56,8 @@ class MapParser:
                             val = 6  # Solid terminal
                         elif rule.get("behavior_type") == 'EQUIP_LOADOUT':
                             val = 5  # Walkable pit
+                        elif rule.get("behavior_type") == 'REGEN':
+                            val = 7  # Walkable repair pad
                         else:
                             val = 0 # Default for unknown behaviors
                     else:
