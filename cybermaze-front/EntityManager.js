@@ -42,15 +42,13 @@ class EntityManager {
       const avatar = s.getChildByName('avatar');
       if (avatar) {
         avatar.rotation = p.angle || 0;
-        if (p.dead) {
-          // Story 002-003: dead entities are dimmed; their HP bar is empty.
-          avatar.tint = 0x555555;
-          avatar.alpha = 0.35;
-        } else {
-          const colNum = (typeof p.color === 'string' && p.color.startsWith('#')) ? parseInt(p.color.slice(1), 16) : 0x00ffff;
-          avatar.tint = colNum;
-          avatar.alpha = 1;
-        }
+        // cybermaze #9: the sim removes dead entities from the world state, so
+        // they are purged below via the 'seen' set; the hangar dummy is immortal
+        // and never carries 'dead'. Every entity present in the payload renders
+        // at full color and opacity.
+        const colNum = (typeof p.color === 'string' && p.color.startsWith('#')) ? parseInt(p.color.slice(1), 16) : 0x00ffff;
+        avatar.tint = colNum;
+        avatar.alpha = 1;
       }
       const uiContainer = s.getChildByName('overCharUi');
       this.uiManager.updateOverCharUI(uiContainer, p);

@@ -117,14 +117,25 @@ def process_bullet_movements(world: dict[str, Any], grid, speed: float, radius_p
     - speed: pixels per tick base speed for bullets
     - radius_px: bullet collision radius in pixels
     - target_radius_px: radius (px) of damageable entities, for radial hit checks
-    - damage: HP points subtracted from a hit target per bullet (story 002-003)
+    - damage: HP points subtracted from a hit target per bullet
+
+    Damage model (cybermaze #9):
+    - Damageable targets are world entities with no db player behind them
+      (the hangar dummy and standard enemies). Real players (db_id set) are
+      not damageable, so there is no friendly fire.
+    - The hangar dummy (is_dummy) is an immortal training fixture: its HP
+      never drops to 0 and it never emits ENTITY_DEAD; it persists in the world.
+    - A standard enemy at HP 0 emits ENTITY_DEAD and is removed from the world
+      state; the client purges it from the map because it stops appearing in
+      the WS payload.
     """
     bullets_list = world.get("entities", {}).get("bullets", [])
     players_list = world.get("entities", {}).get("players", [])
     bullets_to_remove = []
 
-    # Damageable targets for this story: the dummy entity (002-003)
-    target = next((p for p in players_list if p.get("is_dummy") and not p.get("dead")), None)
+    # Damageable targets (cybermaze #9): entities without a db player behind
+    # them (dummy, standard enemies) that are still alive.
+    targets = [p for p in players_list if not p.get("dead") and p.get("db_id") is None]
 
     for bullet in bullets_list:
         # Calculate movement vector
@@ -148,20 +159,33 @@ def process_bullet_movements(world: dict[str, Any], grid, speed: float, radius_p
                 })
             continue
 
-        # Radial collision against the damageable target (story 002-003)
-        if target is not None:
-            hit_radius = radius_px + target_radius_px
+        # Radial collision against damageable targets (cybermaze #9)
+        hit_radius = radius_px + target_radius_px
+        for target in targets:
+            if target.get("dead"):
+                continue
             dist_sq = (bullet["x"] - target["x"]) ** 2 + (bullet["y"] - target["y"]) ** 2
             if dist_sq < hit_radius ** 2:
                 bullets_to_remove.append(bullet)
-                target["hp"] = max(0.0, target["hp"] - damage)
-                if target["hp"] <= 0.0:
-                    target["dead"] = True
-                    world["events"].append({
-                        "event": "ENTITY_DEAD",
-                        "id": target["id"]
-                    })
+                if target.get("is_dummy"):
+                    # Immortal training fixture: HP never reaches 0, no death.
+                    target["hp"] = max(1.0, target["hp"] - damage)
+                else:
+                    # Standard enemy: dies at HP 0 and leaves the world state.
+                    target["hp"] = max(0.0, target["hp"] - damage)
+                    if target["hp"] <= 0.0:
+                        target["dead"] = True
+                        world["events"].append({
+                            "event": "ENTITY_DEAD",
+                            "id": target["id"]
+                        })
+                break
 
     # Remove bullets that have collided
     if bullets_to_remove:
         world["entities"]["bullets"] = [b for b in bullets_list if b not in bullets_to_remove]
+
+    # Remove dead entities from the world state (cybermaze #9). In-place slice
+    # assignment keeps every other reference to the players list (e.g. the
+    # engine's trigger pass later in the tick) consistent.
+    players_list[:] = [p for p in players_list if not p.get("dead")]
